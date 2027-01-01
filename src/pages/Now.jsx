@@ -12,20 +12,6 @@ function forRole(items, role) {
   return types ? items.filter((i) => types.includes(i.alerts[0].type)) : items
 }
 
-// Streams in all shift: "fresh" turns false when the tracker has produced nothing new for a while.
-const STALE_MS = 20000
-function useFresh(signal, running) {
-  const last = useRef(Date.now())
-  const [stale, setStale] = useState(false)
-  useEffect(() => { last.current = Date.now(); setStale(false) }, [signal])
-  useEffect(() => {
-    if (!running) return undefined
-    const id = setInterval(() => setStale(Date.now() - last.current > STALE_MS), 3000)
-    return () => clearInterval(id)
-  }, [running])
-  return running && !stale
-}
-
 function Row({ item, m, onMenu }) {
   const first = item.alerts[0]
   const single = item.kind === 'single'
@@ -63,8 +49,8 @@ function Row({ item, m, onMenu }) {
 }
 
 export default function Now({ m, role, tryDemo }) {
-  const running = m.phase === 'running'
-  const fresh = useFresh(m.statuses, running)
+  // Live mode is always watching (the service never stops); file and demo need Start.
+  const running = m.phase === 'running' || (m.isLive && !!m.liveSrc)
   // While someone has a "More" menu open, hold the list still so nothing shifts under their finger.
   const [menusOpen, setMenusOpen] = useState(0)
   const frozen = useRef(null)
@@ -96,9 +82,13 @@ export default function Now({ m, role, tryDemo }) {
 
   return (
     <section>
-      {m.error && <p className="banner" role="alert">Camera offline. {m.error}</p>}
-      {!m.error && !fresh && <p className="banner" role="status">No new data for a while. What you see may be out of date.</p>}
-      <p className="watching"><span className="pulse" aria-hidden="true" /> Watching the floor <button className="link" onClick={m.stop}>Stop</button></p>
+      {m.error && <p className="banner" role="alert">{m.error}</p>}
+      {m.isLive && m.connection !== 'open' && <p className="banner" role="status">Not connected to the monitor service. What you see may be out of date.</p>}
+      {m.isLive && m.connection === 'open' && m.feed.state !== 'live' && (
+        <p className="banner" role="status">Camera feed is down{m.lastUpdate ? `. Last picture ${new Date(m.lastUpdate * 1000).toLocaleTimeString()}` : ''}. Timers keep counting, but no new alerts until it returns.</p>
+      )}
+      {m.isLive && m.connection === 'open' && m.feed.state === 'live' && m.stale && <p className="banner" role="status">No update for a while. What you see may be out of date.</p>}
+      <p className="watching"><span className="pulse" aria-hidden="true" /> {m.isLive ? (m.stale ? 'Connection lost' : 'Live. The service keeps watching when this page is closed') : 'Watching the floor'} {!m.isLive && <button className="link" onClick={m.stop}>Stop</button>}</p>
       <h1>{urgent.length ? `${COUNT[Math.min(urgent.length, 3)]}.` : 'All quiet.'}</h1>
       <p className="lede">
         {role === 'host' ? `${count('free')} of ${m.tables.length} tables free` : role === 'busser' ? `${count('dirty')} of ${m.tables.length} tables need cleaning` : `${m.tables.length} tables · ${count('free')} free · ${count('occupied')} taken · ${count('dirty')} need cleaning`}

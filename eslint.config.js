@@ -27,7 +27,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['relay/**/*.js', 'src/**/*.test.js'],
+    files: ['service/**/*.js', 'scripts/**/*.js', 'src/**/*.test.js'],
     languageOptions: { globals: globals.node },
   },
 ])

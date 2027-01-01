@@ -68,3 +68,24 @@ test('waiting zone alerts when guests stand there too long', () => {
   assert.equal(evaluateAlerts(t.update(passingBy, 100), limits).length, 0)
   assert.equal(evaluateAlerts(t.update(passingBy, 400), limits)[0].type, 'wait')
 })
+
+test('state survives export/import, and rebase restarts half-finished timers only', () => {
+  const a = createTracker([table], { occupyAfter: 1, freeAfter: 8 })
+  a.update(sitting, 0); a.update(sitting, 2) // occupied since 0
+  a.update([], 5) // left at 5, grace period running
+  const saved = JSON.parse(JSON.stringify(a.exportState()))
+  const b = createTracker([table], { occupyAfter: 1, freeAfter: 8 })
+  b.importState(saved)
+  assert.equal(b.snapshot(100)[0].status, 'occupied')
+  assert.equal(b.snapshot(100)[0].duration, 100) // timer kept running across the gap
+  b.rebase(100)
+  assert.equal(b.update([], 104)[0].status, 'occupied') // absence grace restarted at the gap end
+  assert.equal(b.update([], 109)[0].status, 'dirty')
+})
+
+test('import ignores saved state that does not fit the zone', () => {
+  const b = createTracker([table])
+  b.importState({ 1: { status: 'waiting', since: 0, seen: null, gone: null } }) // wrong kind for a table
+  b.importState({ 1: { status: 'occupied', since: 'x' } }) // bad numbers
+  assert.equal(b.snapshot(5)[0].status, 'free')
+})

@@ -8,8 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "relay": "node relay/server.js",
-    "test": "node --test src/nlp/nlp.test.js src/vision/occupancy.test.js src/vision/alertBoard.test.js"
+    "test": "node --test src/nlp/nlp.test.js src/vision/occupancy.test.js src/vision/alertBoard.test.js service/monitor.test.js",
+    "service": "node service/index.js"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.3",
@@ -17,6 +17,7 @@
     "@tailwindcss/vite": "^4.1.16",
     "@tensorflow-models/coco-ssd": "^2.2.3",
     "@tensorflow/tfjs": "^4.22.0",
+    "@tensorflow/tfjs-node": "^4.22.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "tailwindcss": "^4.1.16"

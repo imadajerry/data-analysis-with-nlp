@@ -45,7 +45,7 @@ export default function App() {
         </div>
         {/* The rail is mounted on every page so monitoring keeps running; it is hidden on the brief. */}
         <aside className="page-rail" aria-label="The floor">
-          {route === 'now' && m.phase === 'running' && <FloorMap m={m} />}
+          {route === 'now' && (m.phase === 'running' || (m.isLive && m.liveSrc)) && <FloorMap m={m} />}
           <div className="page-stage"><Stage m={m} /></div>
         </aside>
       </main>
