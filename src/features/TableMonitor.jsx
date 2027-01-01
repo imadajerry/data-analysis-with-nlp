@@ -16,6 +16,9 @@ function loadSaved(key, fallback) {
   try { return { ...fallback, ...JSON.parse(localStorage.getItem(key)) } } catch { return fallback }
 }
 
+// Recorded footage reports footage time; a live stream reports real time.
+const clockOf = (mode, el) => (mode === 'live' ? performance.now() / 1000 : el.currentTime)
+
 function beep() {
   try {
     const a = new AudioContext(), o = a.createOscillator()
@@ -28,6 +31,9 @@ export default function TableMonitor() {
   const canvasRef = useRef(null)
   const live = useRef({ zones: [], people: [], statuses: [], draft: null, tracker: null, fired: new Set(), limits: DEFAULT_LIMITS, hook: '' })
   const [src, setSrc] = useState(null)
+  const [mode, setMode] = useState('file') // file | live
+  const [relayUrl, setRelayUrl] = useState(() => localStorage.getItem('tm-relay') ?? 'http://localhost:8787/stream.mjpg')
+  const [liveSrc, setLiveSrc] = useState(null)
   const [zones, setZones] = useState([])
   const [kind, setKind] = useState('table')
   const [statuses, setStatuses] = useState([])
@@ -37,10 +43,12 @@ export default function TableMonitor() {
   const [error, setError] = useState('')
   const [limits, setLimits] = useState(() => loadSaved('tm-limits', DEFAULT_LIMITS))
   const [webhook, setWebhook] = useState(() => localStorage.getItem('tm-webhook') ?? '')
+  const [remember, setRemember] = useState(() => localStorage.getItem('tm-webhook') != null)
 
   useEffect(() => { live.current.zones = zones }, [zones])
   useEffect(() => { live.current.limits = limits; localStorage.setItem('tm-limits', JSON.stringify(limits)) }, [limits])
-  useEffect(() => { live.current.hook = webhook; localStorage.setItem('tm-webhook', webhook) }, [webhook])
+  useEffect(() => { localStorage.setItem('tm-relay', relayUrl) }, [relayUrl])
+  useEffect(() => { live.current.hook = webhook; remember ? localStorage.setItem('tm-webhook', webhook) : localStorage.removeItem('tm-webhook') }, [webhook, remember])
 
   const draw = useCallback(() => {
     const c = canvasRef.current, v = videoRef.current
@@ -74,7 +82,9 @@ export default function TableMonitor() {
     beep()
     if ('Notification' in window && Notification.permission === 'granted') new Notification('Table alert', { body: alert.message })
     const url = live.current.hook
-    if (url) {
+    const now = Date.now()
+    if (url.startsWith('https://') && now - (live.current.lastHook ?? 0) > 2000) { // https only, at most one post per 2s
+      live.current.lastHook = now
       // Optional automation hook (Slack/Discord/n8n/Zapier...). Only ever sends the alert text.
       fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: alert.message, type: alert.type, table: alert.id }) }).catch(() => {})
     }
@@ -90,12 +100,13 @@ export default function TableMonitor() {
     live.current.fired = new Set()
     ;(async () => {
       let model
-      try { model = await loadDetector() } catch (e) { setError(String(e.message || e)); setPhase('idle'); return }
-      v.play()
+      try { model = await loadDetector() } catch (e) { setError(`Couldn’t load the detector: ${e.message || e}`); setPhase('idle'); return }
+      v.play?.()
       while (!stop) {
-        if (!v.paused && !v.ended && v.videoWidth) {
+        const ready = mode === 'live' ? v.complete && v.naturalWidth : !v.paused && !v.ended && v.videoWidth
+        if (ready) {
           const people = await detectPeople(model, v)
-          const now = v.currentTime
+          const now = clockOf(mode, v)
           const st = live.current.tracker.update(people.map((p) => p.box), now)
           const active = evaluateAlerts(st, live.current.limits)
           active.forEach((a) => { if (!live.current.fired.has(a.key)) { live.current.fired.add(a.key); fire(a, now) } })
@@ -106,7 +117,12 @@ export default function TableMonitor() {
       }
     })()
     return () => { stop = true }
-  }, [phase, draw])
+  }, [phase, draw, mode])
+
+  function switchMode(m) {
+    setPhase('idle'); setStatuses([]); setAlerts([]); setLog([]); live.current.people = []; setMode(m)
+    if (m === 'file') setLiveSrc(null)
+  }
 
   function start() {
     setError(''); setLog([])
@@ -115,7 +131,7 @@ export default function TableMonitor() {
   }
 
   function clean(id) {
-    const st = live.current.tracker.markCleaned(id, videoRef.current.currentTime)
+    const st = live.current.tracker.markCleaned(id, clockOf(mode, videoRef.current))
     live.current.statuses = st; setStatuses(st)
     setAlerts(evaluateAlerts(st, live.current.limits)); draw()
   }
@@ -156,22 +172,42 @@ export default function TableMonitor() {
     <section className="tm" aria-label="Table monitor">
       <header className="tm-head">
         <div>
-          <h2>Table monitor <span className="tm-tag">experiment</span></h2>
-          <p>Counts people (not faces or identities) in each zone, in your browser. Video never leaves this device.</p>
+          <h2>Table monitor <span className="tm-tag">experiment</span>{phase === 'running' && <span className="tm-rec">● Monitoring on</span>}</h2>
+          <p>Counts people (not faces or identities) in each zone, in your browser. Video never leaves this device. Tell guests and staff a camera is in use.</p>
         </div>
-        <label className="tm-btn">Choose footage<input type="file" accept="video/*" onChange={onFile} hidden /></label>
+        <div className="tm-seg" role="group" aria-label="Video source">
+          <button className={mode === 'file' ? 'on' : ''} onClick={() => switchMode('file')}>Recorded file</button>
+          <button className={mode === 'live' ? 'on' : ''} onClick={() => switchMode('live')}>Live camera</button>
+        </div>
       </header>
 
-      {!src ? (
-        <div className="tm-empty">Choose a recorded video from the camera. Then drag on the picture to outline each table and the waiting area.</div>
+      {mode === 'file' && (
+        <label className="tm-btn tm-pick">Choose footage<input type="file" accept="video/*" onChange={onFile} hidden /></label>
+      )}
+      {mode === 'live' && (
+        <div className="tm-live">
+          <input type="url" value={relayUrl} onChange={(e) => setRelayUrl(e.target.value.trim())} aria-label="Camera relay address" />
+          {liveSrc
+            ? <button className="tm-btn" onClick={() => { setPhase('idle'); setLiveSrc(null) }}>Disconnect</button>
+            : <button className="tm-btn primary" onClick={() => setLiveSrc(relayUrl)}>Connect</button>}
+          <p>Run the relay on the computer that can reach the camera (see <code>relay/README.md</code>). The camera password stays there.</p>
+        </div>
+      )}
+
+      {(mode === 'file' ? !src : !liveSrc) ? (
+        <div className="tm-empty">{mode === 'file'
+          ? 'Choose a recorded video from the camera. Then drag on the picture to outline each table and the waiting area.'
+          : 'Connect to the relay to see the live view. Then drag on the picture to outline each table and the waiting area.'}</div>
       ) : (
         <div className="tm-stage">
-          <video ref={videoRef} src={src} controls muted loop playsInline onLoadedMetadata={draw} />
+          {mode === 'live'
+            ? <img ref={videoRef} src={liveSrc} crossOrigin="anonymous" alt="Live camera view" onLoad={draw} onError={() => { setError('Could not reach the relay. Is it running?'); setLiveSrc(null); setPhase('idle') }} />
+            : <video ref={videoRef} src={src} controls muted loop playsInline onLoadedMetadata={draw} />}
           <canvas ref={canvasRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} style={{ pointerEvents: phase === 'running' ? 'none' : 'auto' }} />
         </div>
       )}
 
-      {src && (
+      {(mode === 'file' ? src : liveSrc) && (
         <div className="tm-bar">
           <div className="tm-seg" role="group" aria-label="Zone type to draw">
             <button className={kind === 'table' ? 'on' : ''} onClick={() => setKind('table')} disabled={phase === 'running'}>Table</button>
@@ -184,7 +220,7 @@ export default function TableMonitor() {
           {tables.length > 0 && <span className="tm-sum">{taken} of {tables.length} tables taken</span>}
         </div>
       )}
-      {error && <p className="tm-err">Couldn’t load the detector: {error}</p>}
+      {error && <p className="tm-err">{error}</p>}
 
       {alerts.length > 0 && (
         <ul className="tm-alerts" aria-label="Active alerts">
@@ -224,9 +260,11 @@ export default function TableMonitor() {
             </label>
           ))}
         </div>
-        <label className="tm-hook">Webhook URL (optional: posts each new alert as JSON, e.g. to Slack or n8n)
-          <input type="url" placeholder="https://…" value={webhook} onChange={(e) => setWebhook(e.target.value.trim())} />
+        <label className="tm-hook">Webhook URL (optional, https only): posts each new alert's text as JSON, e.g. to Slack or n8n
+          <input type="password" autoComplete="off" placeholder="https://…" value={webhook} onChange={(e) => setWebhook(e.target.value.trim())} />
         </label>
+        <label className="tm-check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember it on this device (stored unencrypted in the browser; it works like a password)</label>
+        {webhook && !webhook.startsWith('https://') && <p className="tm-err">Webhook must start with https://, so it is ignored.</p>}
       </details>
 
       {log.length > 0 && (

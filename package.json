@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "relay": "node relay/server.js",
+    "test": "node --test src/vision/occupancy.test.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.16",

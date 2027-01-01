@@ -19,7 +19,7 @@ export function loadDetector() {
 /** Returns person boxes as normalised [x, y, w, h] plus confidence. */
 export async function detectPeople(model, video, minScore = 0.5) {
   const preds = await model.detect(video, 20, minScore)
-  const W = video.videoWidth, H = video.videoHeight
+  const W = video.videoWidth || video.naturalWidth, H = video.videoHeight || video.naturalHeight
   return preds
     .filter((p) => p.class === 'person')
     .map((p) => ({ box: [p.bbox[0] / W, p.bbox[1] / H, p.bbox[2] / W, p.bbox[3] / H], score: p.score }))

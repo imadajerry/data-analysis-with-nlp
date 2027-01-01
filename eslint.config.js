@@ -26,4 +26,8 @@ export default defineConfig([
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
     },
   },
+  {
+    files: ['relay/**/*.js', 'src/**/*.test.js'],
+    languageOptions: { globals: globals.node },
+  },
 ])
