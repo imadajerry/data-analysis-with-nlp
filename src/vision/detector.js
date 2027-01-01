@@ -11,7 +11,8 @@ export function loadDetector() {
     ])
     try { await tf.setBackend('webgl') } catch { await tf.setBackend('cpu') }
     await tf.ready()
-    return cocoSsd.load({ base: 'lite_mobilenet_v2' })
+    // Model files ship with the app (public/models/coco-ssd), nothing is fetched from a third-party host.
+    return cocoSsd.load({ base: 'lite_mobilenet_v2', modelUrl: `${import.meta.env.BASE_URL}models/coco-ssd/model.json` })
   })()
   return modelPromise
 }

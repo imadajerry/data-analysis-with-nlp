@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar'
 import StatCard from './components/StatCard'
 import { IconSpark } from './components/Icons'
 import InsightsPanel from './features/InsightsPanel.jsx'
+import TableMonitor from './features/TableMonitor.jsx'
 
 const SAMPLE = `The new checkout is fast and the design feels lovely. Great work!
 
@@ -25,6 +26,8 @@ class PanelBoundary extends Component {
 }
 
 function App() {
+  // Temporary, layout-neutral mount: open /#/monitor. The monitor's real page and sidebar entry follow the new design.
+  const onMonitor = typeof location !== 'undefined' && location.hash === '#/monitor'
   const [text, setText] = useState('')
   const words = text.trim() ? text.trim().split(/\s+/).length : 0
   const deferred = useDeferredValue(text)
@@ -36,6 +39,7 @@ function App() {
       <a className="skip" href="#main">Skip to content</a>
       <Sidebar />
       <main className="main" id="main">
+        {onMonitor ? <TableMonitor /> : <>
         <header className="page-head">
           <div>
             <div className="eyebrow">Overview</div>
@@ -96,6 +100,7 @@ function App() {
             )}
           </div>
         </section>
+        </>}
       </main>
     </div>
   )

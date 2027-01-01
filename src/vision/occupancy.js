@@ -89,19 +89,19 @@ export const DEFAULT_LIMITS = {
 
 /** Turns a snapshot into the alerts that are active right now. Pure: same input, same output. */
 export function evaluateAlerts(snap, limits = DEFAULT_LIMITS) {
+  // Wording describes tables and areas, never people.
   const out = []
   for (const z of snap) {
     const min = (z.duration ?? 0) / 60
-    const add = (type, severity, message) => out.push({ key: `${z.id}:${type}:${z.since}`, id: z.id, type, severity, message })
+    const add = (type, severity, message) => out.push({ key: `${z.id}:${type}:${z.since}`, id: z.id, name: z.name, type, severity, message, minutes: min })
     if (z.kind === 'waiting') {
-      if (z.status === 'waiting' && min >= limits.waitMin)
-        add('wait', 'high', `${z.people} guest${z.people > 1 ? 's' : ''} at ${z.name} waiting ${Math.floor(min)} min`)
+      if (z.status === 'waiting' && min >= limits.waitMin) add('wait', 'high', `${z.name} has been busy for ${Math.floor(min)} min`)
     } else if (z.status === 'dirty' && min >= limits.dirtyMin) {
-      add('clean', 'high', `${z.name} needs cleaning (empty ${Math.floor(min)} min)`)
+      add('clean', 'high', `${z.name} needs cleaning`)
     } else if (z.status === 'free' && z.since != null && min >= limits.idleMin) {
-      add('idle', 'low', `${z.name} has been empty for ${Math.floor(min)} min`)
+      add('idle', 'low', `${z.name} has been free for ${Math.floor(min)} min`)
     } else if (z.status === 'occupied' && min >= limits.overstayMin) {
-      add('overstay', 'low', `${z.name} seated for ${Math.floor(min)} min`)
+      add('overstay', 'low', `${z.name} has been taken for ${Math.floor(min)} min`)
     }
   }
   return out
