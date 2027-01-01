@@ -77,7 +77,34 @@ export function createTracker(zones, { occupyAfter = 2, freeAfter = 8 } = {}) {
     })
   }
 
-  return { update, snapshot, markCleaned }
+  /** Plain-data copy of every zone's state, for saving to disk. Times are on the same clock as update(). */
+  function exportState() {
+    return Object.fromEntries([...state].map(([id, s]) => [id, { ...s }]))
+  }
+
+  /** Restores saved state for zones that still exist with a compatible kind. Anything odd is ignored. */
+  function importState(saved) {
+    const num = (v) => (v == null ? null : Number.isFinite(v) ? v : undefined)
+    for (const zone of zones) {
+      const o = saved?.[zone.id]
+      if (!o || typeof o !== 'object') continue
+      const allowed = isWaiting(zone) ? ['free', 'waiting'] : ['free', 'occupied', 'dirty']
+      const fields = { since: num(o.since), seen: num(o.seen), gone: num(o.gone) }
+      if (!allowed.includes(o.status) || Object.values(fields).includes(undefined)) continue
+      Object.assign(state.get(zone.id), { status: o.status, ...fields, people: 0 })
+    }
+  }
+
+  /** After a gap with no data (camera outage, service restart): nobody counts as having left or arrived
+   *  during the gap. Established states and their start times are kept; half-finished timers restart. */
+  function rebase(now) {
+    for (const s of state.values()) {
+      if (s.status === 'free') s.seen = null
+      else if (s.gone != null) s.gone = now
+    }
+  }
+
+  return { update, snapshot, markCleaned, exportState, importState, rebase }
 }
 
 export const DEFAULT_LIMITS = {

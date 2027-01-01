@@ -35,10 +35,10 @@ export default function TableMonitor() {
       )}
       {m.mode === 'live' && (
         <div className="tm-live">
-          <input type="url" value={m.relayUrl} onChange={(e) => m.setRelayUrl(e.target.value.trim())} aria-label="Camera relay address" />
+          <input type="url" value={m.relayUrl} onChange={(e) => m.setRelayUrl(e.target.value.trim())} aria-label="Monitor service address" />
           <input type="password" autoComplete="off" value={m.token} onChange={(e) => m.setToken(e.target.value.trim())} placeholder="Relay token" aria-label="Relay token" />
           {m.liveSrc ? <button className="tm-btn" onClick={m.disconnect}>Disconnect</button> : <button className="tm-btn primary" onClick={m.connect}>Connect</button>}
-          <p>Run the relay on the computer that can reach the camera (see <code>relay/README.md</code>). The camera password stays there.</p>
+          <p>The service runs on the computer that can reach the camera and keeps watching when no screen is open (see <code>service/README.md</code>). The camera password and webhook stay there.</p>
         </div>
       )}
       {m.mode === 'demo' && <p className="tm-note">Demo: a scripted restaurant floor, sped up 30 times, using the same tracker and alerts as real footage.</p>}
@@ -58,19 +58,28 @@ export default function TableMonitor() {
         <div className="tm-bar">
           {m.mode !== 'demo' && (
             <div className="tm-seg" role="group" aria-label="Zone type to draw">
-              <button className={m.kind === 'table' ? 'on' : ''} onClick={() => m.setKind('table')} disabled={m.phase === 'running'}>Table</button>
-              <button className={m.kind === 'waiting' ? 'on' : ''} onClick={() => m.setKind('waiting')} disabled={m.phase === 'running'}>Waiting area</button>
+              <button className={m.kind === 'table' ? 'on' : ''} onClick={() => m.setKind('table')} disabled={m.phase === 'running' && !m.isLive}>Table</button>
+              <button className={m.kind === 'waiting' ? 'on' : ''} onClick={() => m.setKind('waiting')} disabled={m.phase === 'running' && !m.isLive}>Waiting area</button>
             </div>
           )}
-          {m.phase === 'running'
+          {!m.isLive && (m.phase === 'running'
             ? <button className="tm-btn" onClick={m.stop}>Stop</button>
-            : <button className="tm-btn primary" disabled={!m.zones.length} onClick={m.start}>Start watching</button>}
-          {m.mode !== 'demo' && <button className="tm-btn" disabled={m.phase === 'running'} onClick={m.clearZones}>Clear zones</button>}
+            : <button className="tm-btn primary" disabled={!m.zones.length} onClick={m.start}>Start watching</button>)}
+          {m.mode !== 'demo' && <button className="tm-btn" disabled={m.phase === 'running' && !m.isLive} onClick={m.clearZones}>Clear zones</button>}
           <label className="tm-check"><input type="checkbox" checked={m.blur} onChange={(e) => m.setBlur(e.target.checked)} /> Blur people in the picture</label>
           {m.tables.length > 0 && <span className="tm-sum">{m.taken} of {m.tables.length} tables taken</span>}
         </div>
       )}
       {m.error && <p className="tm-err" role="alert">{m.error}</p>}
+      {m.isLive && m.liveSrc && (
+        <p className={m.stale ? 'tm-stale' : 'tm-note'} role="status">
+          {m.connection !== 'open'
+            ? 'Not connected to the service. Table states below may be out of date.'
+            : m.feed.state !== 'live'
+              ? `Camera feed is down${m.lastUpdate ? ` (last picture ${new Date(m.lastUpdate * 1000).toLocaleTimeString()})` : ''}. Table states are from then, timers keep counting, and no new alerts are raised until it returns.`
+              : m.stale ? 'No update from the service for a while. Table states may be out of date.' : 'Live. The service keeps watching even when this page is closed.'}
+        </p>
+      )}
 
       <h3>Needs attention</h3>
       {board.urgent.length === 0 && board.later.length === 0 && <p className="tm-note">Nothing needs attention right now.</p>}
@@ -145,11 +154,13 @@ export default function TableMonitor() {
             </label>
           ))}
         </div>
+        {m.isLive ? <p className="tm-note">The webhook is set on the service (<code>WEBHOOK_URL</code>), not in the browser.</p> : <>
         <label className="tm-hook">Webhook URL (optional, https only): posts each new alert’s text as JSON, e.g. to Slack or n8n
           <input type="password" autoComplete="off" placeholder="https://…" value={m.webhook} onChange={(e) => m.setWebhook(e.target.value.trim())} />
         </label>
         <label className="tm-check"><input type="checkbox" checked={m.remember} onChange={(e) => m.setRemember(e.target.checked)} /> Remember it on this device (stored unencrypted in the browser; it works like a password)</label>
         {m.webhook && !m.webhook.startsWith('https://') && <p className="tm-err">Webhook must start with https://, so it is ignored.</p>}
+        </>}
         <p className="tm-note">Sound and pop-ups only for urgent alerts.</p>
       </details>
 

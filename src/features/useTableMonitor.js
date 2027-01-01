@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadDetector, detectPeople } from '../vision/detector.js'
 import { createTracker, evaluateAlerts, DEFAULT_LIMITS } from '../vision/occupancy.js'
 import { buildBoard, dismiss, snooze, foldLog } from '../vision/alertBoard.js'
+
+// Live mode talks to the always-on service (service/index.js); the service does the detecting.
+const STALE_AFTER_MS = 10000
+const serviceBase = (url) => { try { return new URL(url).origin } catch { return '' } }
 import { DEMO_SPEED, DEMO_ZONES, demoPeople } from '../vision/demo.js'
 
 // All monitor behaviour lives here; the component only renders. Look and layout can change freely.
@@ -28,7 +32,7 @@ export function useTableMonitor() {
 
   const [mode, setMode] = useState('file') // file | live | demo
   const [src, setSrc] = useState(null)
-  const [relayUrl, setRelayUrl] = useState(() => localStorage.getItem('tm-relay') ?? 'http://localhost:8787/stream.mjpg')
+  const [relayUrl, setRelayUrl] = useState(() => serviceBase(localStorage.getItem('tm-relay') ?? '') || 'http://localhost:8787')
   const [token, setToken] = useState('') // memory only
   const [liveSrc, setLiveSrc] = useState(null)
   const [zones, setZones] = useState([])
@@ -40,6 +44,13 @@ export function useTableMonitor() {
   const [log, setLog] = useState([])
   const [corrections, setCorrections] = useState([])
   const [phase, setPhase] = useState('idle')
+  const [feed, setFeed] = useState({ state: 'starting', lastFrameAt: null }) // from the service
+  const [connection, setConnection] = useState('idle') // idle | connecting | open | lost
+  const [lastMessageAt, setLastMessageAt] = useState(0) // browser clock, ms
+  const [wall, setWall] = useState(() => Date.now()) // ticks each second so staleness is noticed
+  const [serverLog, setServerLog] = useState([])
+  const [serverCorrections, setServerCorrections] = useState(0)
+  const [serverBoard, setServerBoard] = useState({ urgent: [], hiddenUrgent: 0, later: [] })
   const [error, setError] = useState('')
   const [blur, setBlur] = useState(true)
   const [limits, setLimits] = useState(() => loadSaved('tm-limits', DEFAULT_LIMITS))
@@ -84,7 +95,8 @@ export function useTableMonitor() {
     zs.forEach((z) => {
       const s = st.find((x) => x.id === z.id)
       const key = s?.status ?? (z.kind === 'waiting' ? 'quiet' : 'free')
-      g.strokeStyle = COLORS[key]; g.fillStyle = COLORS[key] + '33'
+      const col = live.current.stale ? '#8a93a6' : COLORS[key] // grey while the data is out of date
+      g.strokeStyle = col; g.fillStyle = col + '33'; g.setLineDash(live.current.stale ? [5, 4] : [])
       g.fillRect(z.x * c.width, z.y * c.height, z.w * c.width, z.h * c.height)
       g.strokeRect(z.x * c.width, z.y * c.height, z.w * c.width, z.h * c.height)
       g.fillStyle = '#fff'; g.fillText(z.name, z.x * c.width + 6, z.y * c.height + 16)
@@ -165,9 +177,52 @@ export function useTableMonitor() {
 
   useEffect(() => { draw() }, [zones, draw])
 
-  const board = buildBoard(raw, muted, now)
+  // ---- Live mode: everything comes from the service over one event stream (SSE). ----
+  const isLive = mode === 'live'
+  const api = useCallback((path, body) => fetch(`${serviceBase(relayUrl)}${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body ?? {}),
+  }).catch(() => setError('Could not reach the service.')), [relayUrl, token])
 
-  function reset() { setPhase('idle'); setStatuses([]); setRaw([]); setLog([]); setNow(0); setMuted({ dismissed: new Set(), snoozed: new Map() }); live.current.people = [] }
+  useEffect(() => {
+    if (!isLive || !liveSrc) return
+    setConnection('connecting')
+    const es = new EventSource(`${serviceBase(relayUrl)}/api/events?token=${encodeURIComponent(token)}`)
+    es.onopen = () => setConnection('open')
+    es.onerror = () => setConnection('lost') // the browser reconnects by itself
+    es.onmessage = (ev) => {
+      let d; try { d = JSON.parse(ev.data) } catch { return }
+      setConnection('open'); setLastMessageAt(Date.now()); setFeed(d.feed)
+      live.current.people = d.feed.state === 'live' ? d.people.map((box) => ({ box })) : []
+      live.current.statuses = d.statuses
+      if (!live.current.draft) setZones(d.zones)
+      setStatuses(d.statuses); setServerBoard(d.board); setNow(d.now); setLimits(d.limits)
+      setServerLog(d.events); setServerCorrections(d.corrections)
+      draw()
+    }
+    return () => { es.close(); setConnection('idle') }
+  }, [isLive, liveSrc, relayUrl, token, draw])
+
+  useEffect(() => { // a tick, so a screen whose stream went quiet notices by itself
+    if (!isLive) return
+    const i = setInterval(() => setWall(Date.now()), 1000)
+    return () => clearInterval(i)
+  }, [isLive])
+
+  // Live mode beeps for each new urgent alert (this screen only), never for minor ones.
+  const seenUrgent = useRef(new Set())
+  useEffect(() => {
+    if (!isLive) return
+    for (const item of serverBoard.urgent) for (const a of item.alerts) {
+      if (!seenUrgent.current.has(a.key)) { seenUrgent.current.add(a.key); if (seenUrgent.current.size > 1 && connection === 'open') beep() }
+    }
+  }, [isLive, serverBoard, connection])
+
+  const lastUpdate = feed.lastFrameAt // seconds, service clock; null until the first frame
+  const stale = isLive && (connection !== 'open' || feed.state !== 'live' || wall - lastMessageAt > STALE_AFTER_MS)
+  useEffect(() => { live.current.stale = stale; draw() }, [stale, draw])
+  const board = isLive ? serverBoard : buildBoard(raw, muted, now)
+
+  function reset() { setFeed({ state: 'starting', lastFrameAt: null }); setServerBoard({ urgent: [], hiddenUrgent: 0, later: [] }); setServerLog([]); setServerCorrections(0); setPhase('idle'); setStatuses([]); setRaw([]); setLog([]); setNow(0); setMuted({ dismissed: new Set(), snoozed: new Map() }); live.current.people = [] }
 
   function switchMode(m) {
     reset(); setMode(m); setError('')
@@ -181,9 +236,10 @@ export function useTableMonitor() {
     setPhase('running')
   }
 
-  function connect() { setError(''); setLiveSrc(`${relayUrl}${relayUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`) }
-  function disconnect() { setPhase('idle'); setLiveSrc(null) }
-  function relayFailed() { setError('Could not reach the relay. Check that it is running and the token matches.'); setLiveSrc(null); setPhase('idle') }
+  function connect() { setError(''); setLiveSrc(`${serviceBase(relayUrl)}/stream.mjpg?token=${encodeURIComponent(token)}`) }
+  function disconnect() { setPhase('idle'); setLiveSrc(null); setConnection('idle') }
+  // The picture stream dropping is not fatal: the event stream and table states carry on, so just say so.
+  function relayFailed() { setError('The camera picture is unavailable. Check that the service is running and the token matches.') }
 
   function chooseFile(file) {
     if (!file) return
@@ -194,17 +250,20 @@ export function useTableMonitor() {
   // Alert actions. Each takes the alerts of one board item.
   const keysOf = (item) => item.alerts.map((a) => a.key)
   function markCleaned(id) {
+    if (isLive) return api(`/api/tables/${id}/cleaned`)
     const st = live.current.tracker.markCleaned(id, live.current.now)
     live.current.statuses = st; setStatuses(st); setRaw(evaluateAlerts(st, live.current.limits)); draw()
   }
-  const snoozeItem = (item) => setMuted(snooze(live.current.muted, keysOf(item), live.current.now))
-  const dismissItem = (item) => setMuted(dismiss(live.current.muted, keysOf(item)))
+  const snoozeItem = (item) => (isLive ? api('/api/alerts/snooze', { keys: keysOf(item) }) : setMuted(snooze(live.current.muted, keysOf(item), live.current.now)))
+  const dismissItem = (item) => (isLive ? api('/api/alerts/dismiss', { keys: keysOf(item) }) : setMuted(dismiss(live.current.muted, keysOf(item))))
   function reportWrong(alert) {
+    if (isLive) return api('/api/alerts/wrong', { key: alert.key })
     // Logged so the limits and zones can be tuned later; this does not retrain the model.
     setCorrections((c) => [...c, { table: alert.name, type: alert.type, at: new Date().toISOString(), note: 'Reported wrong' }])
     setMuted(dismiss(live.current.muted, [alert.key]))
   }
   function downloadCorrections() {
+    if (isLive) { window.open(`${serviceBase(relayUrl)}/api/corrections?token=${encodeURIComponent(token)}`); return }
     const blob = new Blob([JSON.stringify(corrections, null, 2)], { type: 'application/json' })
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'table-monitor-corrections.json'; a.click(); URL.revokeObjectURL(a.href)
   }
@@ -213,7 +272,7 @@ export function useTableMonitor() {
   const pointer = (e) => { const r = e.currentTarget.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height] }
   const canvasHandlers = {
     onPointerDown(e) {
-      if (phase === 'running' || mode === 'demo') return
+      if ((phase === 'running' && !isLive) || mode === 'demo') return
       const [x, y] = pointer(e); live.current.draft = { x, y, w: 0, h: 0, ox: x, oy: y }; e.currentTarget.setPointerCapture(e.pointerId)
     },
     onPointerMove(e) {
@@ -223,7 +282,10 @@ export function useTableMonitor() {
     },
     onPointerUp() {
       const d = live.current.draft; live.current.draft = null
-      if (d && d.w > 0.02 && d.h > 0.02) {
+      if (d && d.w > 0.02 && d.h > 0.02 && isLive) {
+        const n = live.current.zones.filter((z) => z.kind === kind).length + 1
+        api('/api/zones', { zones: [...live.current.zones, { id: Date.now(), kind, name: kind === 'waiting' ? `Waiting area ${n}` : `Table ${n}`, x: d.x, y: d.y, w: d.w, h: d.h }] })
+      } else if (d && d.w > 0.02 && d.h > 0.02) {
         setZones((zs) => {
           const n = zs.filter((z) => z.kind === kind).length + 1
           return [...zs, { id: Date.now(), kind, name: kind === 'waiting' ? `Waiting area ${n}` : `Table ${n}`, x: d.x, y: d.y, w: d.w, h: d.h }]
@@ -238,9 +300,12 @@ export function useTableMonitor() {
     mediaRef, canvasRef, canvasHandlers, draw,
     mode, switchMode, phase, start, stop: () => setPhase('idle'), error,
     src, chooseFile, relayUrl, setRelayUrl, token, setToken, liveSrc, connect, disconnect, relayFailed,
-    zones, clearZones: () => { setZones([]); setStatuses([]); setRaw([]); live.current.people = [] }, kind, setKind,
+    zones, clearZones: () => { if (isLive) return api('/api/zones', { zones: [] }); setZones([]); setStatuses([]); setRaw([]); live.current.people = [] }, kind, setKind,
     statuses, tables, taken: tables.filter((s) => s.status === 'occupied').length,
-    board, markCleaned, snoozeItem, dismissItem, reportWrong, corrections, downloadCorrections,
-    log: foldLog(log), limits, setLimits, webhook, setWebhook, remember, setRemember, blur, setBlur,
+    board, markCleaned, snoozeItem, dismissItem, reportWrong, corrections: isLive ? { length: serverCorrections } : corrections, downloadCorrections,
+    // Connection and freshness for live mode (the service keeps running when no screen is open)
+    feed, connection, stale, lastUpdate, isLive,
+    log: foldLog(isLive ? serverLog.filter((e) => e.type === 'alert').reverse().map((e) => ({ id: e.table, type: e.alert, message: e.message, at: new Date(e.t * 1000).toLocaleTimeString() })) : log),
+    limits, setLimits: (l) => { setLimits(l); if (isLive) api('/api/limits', l) }, webhook, setWebhook, remember, setRemember, blur, setBlur,
   }
 }

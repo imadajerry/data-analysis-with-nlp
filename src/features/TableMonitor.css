@@ -38,3 +38,4 @@
 .tm-sub li{display:flex;justify-content:space-between;gap:.5rem;align-items:center}
 .tm-link{background:none;border:0;color:#e7eaf0;text-decoration:underline;padding:0;font:inherit;cursor:pointer}
 .tm h3{margin:1.2rem 0 .4rem;font-size:.95rem}.tm h4{margin:.8rem 0 .3rem;font-size:.8rem;color:#98a1b3}
+.tm-stale{margin-top:.6rem;padding:.6rem .8rem;border-radius:10px;border:1px solid #fbbf24;background:#fbbf2418;font-size:.9rem;color:#e7eaf0!important}
