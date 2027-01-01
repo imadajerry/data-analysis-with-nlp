@@ -4,6 +4,8 @@ import { DEV } from './dev.js'
 import { HELDOUT } from './heldout.js'
 import { BLIND } from './blind.js'
 import { FINAL } from './final.js'
+import { FRESH } from './fresh.js'
+import { LAST } from './last.js'
 
 const name = { 1: 'pos', '-1': 'neg' }
 export function evaluate(set, verbose = false) {
@@ -27,5 +29,5 @@ export function evaluate(set, verbose = false) {
 }
 if (process.argv[1]?.endsWith('run.js')) {
   const v = process.argv.includes('-v')
-  for (const [n, s] of [['dev', DEV], ['heldout', HELDOUT], ['blind', BLIND], ['final', FINAL]]) console.log(n, JSON.stringify(evaluate(s, v), null, 1))
+  for (const [n, s] of [['dev', DEV], ['heldout', HELDOUT], ['blind', BLIND], ['final', FINAL], ['fresh', FRESH], ['last', LAST]]) console.log(n, JSON.stringify(evaluate(s, v), null, 1))
 }

@@ -10,41 +10,51 @@ import { splitSentences } from './text.js'
 // the subject and the opinion ("cold", "loud", "overpriced").
 const A = (id, label, cues) => ({ id, label, cues: cues.map(([re, pol = 0]) => [new RegExp(re, 'i'), pol]) })
 
+const FOOD_WORDS = 'food|meals?|dish(es)?|lunch|menu|eats|bowl|starters?|mains?|courses?|pasta|pizza|steak|lamb|burgers?|chips|fries|soup|salad|bread|dessert|pudding|cake|cheesecake|tiramisu|salmon|meat|ingredients|presentation|flavou?rs?|taste[sd]?|chicken|turkey|fish|curry|sauce|gravy|ribeye|pastr(y|ies)|croissant|kitchen|gnocchi|ramen|noodles|rice|dumplings|oysters|prawns|scallops|risotto|lasagne|tacos|sushi|sandwich(es)?|ribs|wings|pie|roast|eggs?|cheese|vegetables|nuggets|bacon|sausages?|toast|pancakes|breakfast|brunch|tapas|kebabs?|crust|oven'
+
 export const ASPECTS = [
   A('wait', 'Waiting time', [
-    ['\\b(no|short|little|hardly any)\\s+(wait|queue)', 1], ['\\b(wait(ed|ing|s)?|ages|forever|queue[ds]?|delay(ed|s)?|endless|slow(ly)?|took (so |too )?long)\\b', -1],
-    ['\\b(quick(ly)?|fast|prompt(ly)?|immediately|straight away|within (five|ten|\\d+) minutes)\\b', 1], ['\\b(an? hour|\\d+ minutes|forty minutes|twenty minutes)\\b', 0],
+    ['\\b(no|short|little|hardly any)\\s+(wait|queue)', 1],
+    ['\\b(wait(ed|ing|s)?|ages|forever|eternity|queue[ds]?|delay(ed|s)?|endless|slow(ly)?|took (so |too )?long|kept us waiting|not seated until)\\b', -1],
+    ['\\b(quick(ly)?|fast|prompt(ly)?|immediately|straight away|served in minutes|within (five|ten|\\d+) minutes)\\b', 1],
+    ['\\b(minutes?|hours?)\\b'],
   ]),
   A('service', 'Service and staff', [
-    ['\\b(service|servers?|waiters?|waitress(es)?|staff|manager|hosts?|hostess|owners?|team|bartenders?|sommelier|welcome|people|nobody came|shrugged)\\b'],
-    ['\\b(rude|friendly|attentive|polite|helpful|unhelpful|dismissive|impatient|inattentive|ignored|forgot|apologi[sz]ed)\\b'],
+    ['\\b(service|servers?|waiters?|waitress(es)?|staff|manager|hosts?|hostess|owners?|team|bartenders?|sommelier|chef|barista|shucker|people|welcome|nobody came|shrugged|vanished|hovered)\\b'],
+    ['\\b(rude|friendly|attentive|polite|helpful|unhelpful|dismissive|impatient|inattentive|ignored|forgot|apologi[sz]ed|patient|kind|courteous|knowledgeable|pushy)\\b'],
+    ['\\b(warm welcome|warmly)\\b', 1], ['\\b(nobody|no one)\\s+(came|brought|greeted|helped|served|offered)\\b', -1], ['\\bon their phones\\b', -1], ['\\bknew the menu\\b', 1],
   ]),
   A('food', 'Food quality', [
-    ['\\b(food|meals?|dish(es)?|lunch|menu|pasta|pizza|steak|lamb|burgers?|chips|fries|soup|salad|bread|dessert|cheesecake|salmon|meat|ingredients|presentation|flavou?rs?|taste[sd]?|starters?|mains|chicken|fish|curry|sauce|ribeye|pastries|tiramisu|kitchen|tender|juicy|burnt|tough|limp|crumbs)\\b'],
-    ['\\b(delicious|tasty|bland|stale|soggy|overcooked|undercooked|greasy|fresh|mediocre|watery)\\b'],
+    [`\\b(${FOOD_WORDS}|tender|juicy|burnt|tough|limp|crumbs)\\b`],
+    ['\\b(delicious|tasty|bland|stale|soggy|overcooked|undercooked|greasy|fresh|mediocre|watery|tasteless|flavourless|inedible|gluey|rubbery|crisp|crispy|sublime|scrumptious|yummy|mouthwatering|succulent|melted in the mouth)\\b'],
   ]),
   A('temperature', 'Food temperature', [['\\b(cold|lukewarm|tepid)\\b', -1], ['\\b(hot|steaming|piping|warm)\\b', 1]]),
-  A('portions', 'Portion size', [['\\b(portions?|portion sizes?)\\b'], ['\\b(tiny|miserly|skimpy|small)\\b', -1], ['\\b(huge|generous|enormous|big|hearty)\\b', 1], ['could not finish|couldn\'t finish', 1]]),
+  A('portions', 'Portion size', [
+    ['\\b(portions?|portion sizes?|helpings?)\\b'], ['\\b(tiny(?!\\s+prices?)|miserly|skimpy|thimble)\\b', -1], ['\\bsmall (plate|bowl|portion|serving)s?\\b', -1],
+    ['\\b(huge|generous|enormous|hearty|filling)\\b', 1], ['\\bbig (bowl|plate|burger|portion)s?\\b', 1], ['could not finish|couldn\'t finish|take half home|leaving stuffed', 1],
+  ]),
   A('price', 'Price and value', [
-    ['\\b(price[sd]?|cost|value|money|penny|pennies|pounds)\\b'], ['higher than we expected|way higher', -1], ['\\b(expensive|overpriced|pricey|steep|rip-?off|crazy prices)\\b', -1], ['\\b(reasonable|affordable|bargain|cheap)\\b', 1],
-    ['\\bfair (price|prices)\\b', 1],
+    ['\\b(price[sd]?|pricing|cost|costs|value|money|penny|pennies|pounds|dollars|quid)\\b'], ['\\b(expensive|overpriced|pricey|steep|rip-?off|crazy prices|fortune|eye-watering)\\b', -1],
+    ['\\b(reasonabl[ey]|affordable|bargain|cheap|tiny prices)\\b', 1], ['\\bfair (price|prices)\\b', 1], ['higher than we expected|way higher', -1],
   ]),
   A('noise', 'Noise', [
-    ['\\b(noise|noisy|loud|music|volume|shout|deafening|blaring|speakers)\\b'], ['\\b(noisy|loud|deafening|blaring)\\b', -1], ['\\b(quiet|peaceful)\\b', 1],
-    ['(could|can)(\'?t| not| barely)?\\s+(barely\\s+)?hear|had to shout|hard to hear', -1],
+    ['\\b(noise|noisy|loud|music|volume|shout|deafening|blaring|speakers|bass|thumping|echoe?s?|echoed)\\b'], ['\\b(noisy|loud|deafening|blaring|thumping|echoed)\\b', -1], ['\\b(quiet|peaceful|tranquil)\\b', 1],
+    ['(could|can)(n\'t|\'t|not| not)\\s+hear|barely hear|had to shout|hard to hear|raise your voice|to be heard|impossible to have a conversation|gave up talking', -1],
   ]),
   A('atmosphere', 'Atmosphere', [
-    ['\\b(atmosphere|ambien(ce|t)|vibe|decor|lighting|room|cosy|cozy|romantic|freezing|stuffy|tired|modern|terrace|crowd|feel)\\b'],
+    ['\\b(atmosphere|ambien(ce|t)|vibe|decor|lighting|room|cosy|cozy|romantic|freezing|stuffy|modern|terrace|crowd|feel|garden|chairs|interior|candles|jazz|bright|cramped|uncomfortable|charming|location|view)\\b'],
+    ['\\b(looked|looks) tired\\b', -1],
   ]),
   A('cleanliness', 'Cleanliness', [
-    ['\\b(clean|spotless|dirty|filthy|sticky|toilets?|bathroom|musty|smell(ed|s)?|smelly|grubby|crumbs|wiped)\\b'], ['\\b(dirty|filthy|sticky|musty|smell(ed|s)?|smelly|grubby|crumbs)\\b', -1], ['\\b(clean|spotless|wiped)\\b', 1],
+    ['\\b(clean|spotless|dirty|filthy|sticky|toilets?|bathrooms?|musty|smell(ed|s)?|smelly|grubby|grimy|crumbs|wiped|flies|immaculate|hygiene)\\b'],
+    ['\\b(dirty|filthy|sticky|musty|smell(ed|s)?|smelly|grubby|grimy|crumbs|flies)\\b', -1], ['\\b(clean|spotless|wiped|immaculate)\\b', 1],
   ]),
-  A('drinks', 'Drinks', [['\\b(drinks?|cocktails?|wine|beer|coffee|tea|sommelier|cups?)\\b']]),
+  A('drinks', 'Drinks', [['\\b(drinks?|cocktails?|wine|beer|coffee|espresso|latte|cappuccino|tea|cups?|glass(es)?|pints?|prosecco|champagne|gin|whisky|corked)\\b']]),
 ]
 
-const FOOD_CTX = /\b(food|meal|dish(es)?|plates?|soup|pizza|pasta|steak|lamb|burgers?|chips|fries|bread|salmon|meat|chicken|fish|curry|arrived|came out|served|mains|starters?)\b/i
+const FOOD_CTX = new RegExp(`\\b(${FOOD_WORDS}|plates?|arrived|came out|served)\\b`, 'i')
 const DRINK_CTX = /\b(beer|wine|cocktails?|drinks?|coffee|tea|water|juice)\b/i
-const NEGATION = /\b(not|no|nothing|never|wasn't|weren't|isn't|aren't|don't|didn't|hardly|without)\s+(\w+\s+){0,2}$/i
+const NEGATION = /\b(not|no|nothing|never|barely|wasn't|weren't|isn't|aren't|don't|didn't|hardly|without)\s+(\w+\s+){0,2}$/i
 // Opinion words that don't decide anything by themselves.
 const CONTRAST = /\s*(?:;|\bbut\b|\bhowever\b|\balthough\b|\bthough\b|\byet\b|\bwhile\b)\s*/i
 
@@ -70,7 +80,7 @@ function mentions(clause) {
 
 // Split a sentence into clauses. Contrast words always split; commas and "and" split only
 // when both sides talk about something, so "Hot, fresh pizza" stays in one piece.
-function clauses(sentence) {
+export function clauses(sentence) {
   const parts = []
   sentence.split(CONTRAST).forEach((chunk) => {
     const pieces = chunk.split(/,\s*(?:and\s+)?|\s+and\s+/i).map((s) => s.trim()).filter(Boolean)
