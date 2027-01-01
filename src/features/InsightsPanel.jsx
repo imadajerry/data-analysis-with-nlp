@@ -3,6 +3,7 @@ import { analyze, parseDocuments, search } from '../nlp/index.js'
 
 // Functional panel for the on-device AI/ML features.
 const tone = (s) => (s > 0.05 ? 'positive' : s < -0.05 ? 'negative' : 'neutral')
+const pct = (n, total) => `${Math.round((n / (total || 1)) * 100)}%`
 const toneLabel = { positive: 'Positive', neutral: 'Neutral', negative: 'Negative' }
 
 function Section({ title, children }) {
@@ -45,16 +46,33 @@ export default function InsightsPanel({ text, stale = false }) {
         </ul>
       </Section>
 
-      <Section title="Topics">
-        <ul className="topics">
-          {result.topics.topics.map((t) => (
-            <li key={t.id} className="topic">
-              <div className="topic-terms">{t.terms.join(' · ') || 'Miscellaneous'}</div>
-              <div className="muted">{t.size} passage{t.size === 1 ? '' : 's'} · <span className={`tone-${tone(t.avgSentiment)}`}>{toneLabel[tone(t.avgSentiment)].toLowerCase()}</span></div>
-            </li>
-          ))}
-        </ul>
-      </Section>
+      {result.aspects.length > 0 ? (
+        <Section title="What guests talk about">
+          <ul className="topics">
+            {result.aspects.map((a) => (
+              <li key={a.id} className="topic">
+                <div className="topic-terms">{a.label}</div>
+                <div className="muted">
+                  <span className="tone-negative">{pct(a.negative, a.reviews)} complain</span> · <span className="tone-positive">{pct(a.positive, a.reviews)} praise</span> · {a.mentions} of {a.reviews} mention it
+                </div>
+                {a.negativeQuote && <blockquote className="aspect-quote">“{a.negativeQuote}”</blockquote>}
+                {a.positiveQuote && <blockquote className="aspect-quote">“{a.positiveQuote}”</blockquote>}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : (
+        <Section title="Topics">
+          <ul className="topics">
+            {result.topics.topics.map((t) => (
+              <li key={t.id} className="topic">
+                <div className="topic-terms">{t.terms.join(' · ') || 'Miscellaneous'}</div>
+                <div className="muted">{t.size} passage{t.size === 1 ? '' : 's'} · <span className={`tone-${tone(t.avgSentiment)}`}>{toneLabel[tone(t.avgSentiment)].toLowerCase()}</span></div>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <Section title="Keywords">
         <ul className="chips">{result.keywords.map((k) => <li key={k.term} className="chip">{k.term}</li>)}</ul>

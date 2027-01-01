@@ -4,7 +4,9 @@ import { clusterTopics } from './cluster.js'
 import { summarize } from './summarize.js'
 import { outliers } from './anomaly.js'
 import { splitSentences } from './text.js'
+import { aspectSummary } from './aspects.js'
 
+export { aspectSummary, reviewAspects } from './aspects.js'
 export { sentiment, keywords, search, clusterTopics, summarize, outliers }
 
 export function parseDocuments(raw) {
@@ -25,6 +27,7 @@ export function analyze(docs) {
     sentiment: { counts, average: Number(avg.toFixed(3)), perDoc },
     keywords: keywords(docs, 12),
     topics: { ...topics, topics: topics.topics.map((t) => ({ ...t, avgSentiment: Number((t.docs.reduce((s, i) => s + perDoc[i].score, 0) / t.docs.length).toFixed(3)) })) },
+    aspects: aspectSummary(docs),
     outliers: outliers(docs),
     summary: summarize(docs.map((d) => (/[.!?]$/.test(d) ? d : d + '.')).join(' '), 3),
   }
