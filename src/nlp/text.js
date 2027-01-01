@@ -17,6 +17,13 @@ export function stem(word) {
   return w
 }
 
+// Map each stem to its most frequent surface form, for human-readable output.
+export function surfaceForms(docs) {
+  const counts = new Map()
+  docs.forEach((d) => tokenize(d).forEach((t) => { const k = stem(t); const m = counts.get(k) || new Map(); m.set(t, (m.get(t) || 0) + 1); counts.set(k, m) }))
+  return (k) => { const m = counts.get(k); return m ? [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0] : k }
+}
+
 export const terms = (text) => tokenize(text).map(stem)
 
 export function splitSentences(text) {

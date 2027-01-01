@@ -3,12 +3,14 @@ import { keywords, search } from './tfidf.js'
 import { clusterTopics } from './cluster.js'
 import { summarize } from './summarize.js'
 import { outliers } from './anomaly.js'
+import { splitSentences } from './text.js'
 
 export { sentiment, keywords, search, clusterTopics, summarize, outliers }
 
 export function parseDocuments(raw) {
   const blocks = raw.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean)
   const docs = blocks.length > 1 ? blocks : raw.split('\n').map((s) => s.trim()).filter(Boolean)
+  if (docs.length === 1) return splitSentences(docs[0]) // a single passage: analyse sentence by sentence
   return docs
 }
 
@@ -24,6 +26,6 @@ export function analyze(docs) {
     keywords: keywords(docs, 12),
     topics: { ...topics, topics: topics.topics.map((t) => ({ ...t, avgSentiment: Number((t.docs.reduce((s, i) => s + perDoc[i].score, 0) / t.docs.length).toFixed(3)) })) },
     outliers: outliers(docs),
-    summary: summarize(docs.join('. ').replace(/\.\./g, '.'), 3),
+    summary: summarize(docs.map((d) => (/[.!?]$/.test(d) ? d : d + '.')).join(' '), 3),
   }
 }

@@ -1,21 +1,9 @@
 import { useMemo, useState } from 'react'
 import { analyze, parseDocuments, search } from '../nlp/index.js'
 
-const SAMPLE = `The battery life is excellent and the screen is beautiful.
-
-Great battery, amazing display, love this phone!
-
-Shipping was terrible and the courier was rude.
-
-Delivery was late, awful shipping experience, the package arrived broken.
-
-Customer support answered quickly and was very helpful.
-
-Support team was friendly and helpful, solved my issue fast.`
-
 // Functional panel for the on-device AI/ML features. Styling is intentionally minimal.
-export default function InsightsPanel() {
-  const [raw, setRaw] = useState(SAMPLE)
+export default function InsightsPanel({ text }) {
+  const raw = text
   const [query, setQuery] = useState('')
   const docs = useMemo(() => parseDocuments(raw), [raw])
   const result = useMemo(() => (docs.length ? analyze(docs) : null), [docs])
@@ -23,12 +11,9 @@ export default function InsightsPanel() {
 
   return (
     <section aria-label="AI insights">
-      <h2>AI insights</h2>
-      <textarea value={raw} onChange={(e) => setRaw(e.target.value)} rows={8} style={{ width: '100%' }}
-        placeholder="Paste text. Separate documents with a blank line (or one per line)." />
       {result && (
         <>
-          <h3>Sentiment ({result.count} documents)</h3>
+          <h3>Sentiment ({result.count} passages)</h3>
           <p>Average {result.sentiment.average} · positive {result.sentiment.counts.positive} · neutral {result.sentiment.counts.neutral} · negative {result.sentiment.counts.negative}</p>
           <h3>Topics (auto-discovered)</h3>
           <ul>{result.topics.topics.map((t) => <li key={t.id}>{t.terms.join(', ') || 'misc'}: {t.size} docs, sentiment {t.avgSentiment}</li>)}</ul>

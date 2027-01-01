@@ -1,4 +1,4 @@
-import { terms } from './text.js'
+import { terms, surfaceForms } from './text.js'
 
 export function buildTfidf(docs) {
   const docTerms = docs.map(terms)
@@ -18,16 +18,16 @@ export function buildTfidf(docs) {
     for (let i = 0; i < v.length; i++) v[i] /= norm
     return v
   })
-  return { vocab, vectors, idf }
+  return { vocab, vectors, idf, label: surfaceForms(docs) }
 }
 
 export const cosine = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s }
 
 export function keywords(docs, topN = 10) {
-  const { vocab, vectors } = buildTfidf(docs)
+  const { vocab, vectors, label } = buildTfidf(docs)
   const total = new Float64Array(vocab.length)
   vectors.forEach((v) => v.forEach((x, i) => (total[i] += x)))
-  return [...total.keys()].sort((a, b) => total[b] - total[a]).slice(0, topN).map((i) => ({ term: vocab[i], weight: Number(total[i].toFixed(3)) }))
+  return [...total.keys()].sort((a, b) => total[b] - total[a]).slice(0, topN).map((i) => ({ term: label(vocab[i]), weight: Number(total[i].toFixed(3)) }))
 }
 
 // Semantic-ish search: rank documents against a free-text query in TF-IDF space.

@@ -47,7 +47,7 @@ function silhouette(vectors, assign, k) {
 // Unsupervised topic discovery. Picks k automatically by best silhouette score.
 export function clusterTopics(docs, { k, maxK = 6 } = {}) {
   if (docs.length < 4) return { k: 1, topics: [{ id: 0, docs: docs.map((_, i) => i), terms: [], size: docs.length }], silhouette: 0 }
-  const { vocab, vectors } = buildTfidf(docs)
+  const { vocab, vectors, label } = buildTfidf(docs)
   if (!vocab.length) return { k: 1, topics: [{ id: 0, docs: docs.map((_, i) => i), terms: [], size: docs.length }], silhouette: 0 }
   const candidates = k ? [k] : Array.from({ length: Math.min(maxK, Math.floor(docs.length / 2)) - 1 }, (_, i) => i + 2)
   let best = null
@@ -60,7 +60,7 @@ export function clusterTopics(docs, { k, maxK = 6 } = {}) {
     id,
     size: best.assign.filter((a) => a === id).length,
     docs: best.assign.map((a, i) => (a === id ? i : -1)).filter((i) => i >= 0),
-    terms: [...c.keys()].sort((a, b) => c[b] - c[a]).slice(0, 5).filter((i) => c[i] > 0).map((i) => vocab[i]),
+    terms: [...c.keys()].sort((a, b) => c[b] - c[a]).slice(0, 5).filter((i) => c[i] > 0).map((i) => label(vocab[i])),
   })).filter((t) => t.size > 0).sort((a, b) => b.size - a.size)
   return { k: topics.length, topics, silhouette: Number(best.s.toFixed(3)) }
 }
