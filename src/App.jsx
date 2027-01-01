@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import TopBar from './components/TopBar.jsx'
 import Stage from './components/Stage.jsx'
+import FloorMap from './components/FloorMap.jsx'
 import Now from './pages/Now.jsx'
 import Reviews from './pages/Reviews.jsx'
 import Setup from './pages/Setup.jsx'
@@ -42,8 +43,11 @@ export default function App() {
           {route === 'reviews' && <Reviews />}
           {route === 'setup' && <Setup m={m} />}
         </div>
-        {/* Always mounted so monitoring keeps running on every page; shown only on Setup. */}
-        <div className="page-stage"><Stage m={m} /></div>
+        {/* The rail is mounted on every page so monitoring keeps running; it is hidden on the brief. */}
+        <aside className="page-rail" aria-label="The floor">
+          {route === 'now' && m.phase === 'running' && <FloorMap m={m} />}
+          <div className="page-stage"><Stage m={m} /></div>
+        </aside>
       </main>
     </div>
   )

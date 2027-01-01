@@ -29,7 +29,7 @@ export default function Setup({ m }) {
       )}
       {m.mode === 'demo' && <p className="fine">A scripted restaurant floor, sped up 30 times, using the same tracker and alerts as real footage.</p>}
 
-      {/* The picture is rendered by the page shell, directly below this section. */}
+      {/* The camera picture is rendered by the page shell, beside (or above) this section. */}
       <div className="controls">
         {m.mode !== 'demo' && (
           <div className="seg" role="group" aria-label="Zone type to draw">
@@ -61,12 +61,6 @@ export default function Setup({ m }) {
         {m.webhook && !m.webhook.startsWith('https://') && <p className="err">Webhook must start with https://, so it is ignored.</p>}
       </details>
 
-      {m.log.length > 0 && (
-        <details className="fold">
-          <summary>Alert history ({m.log.length})</summary>
-          <ul className="tables">{m.log.map((l) => <li key={`${l.id}:${l.type}`}><span className="time">{l.at}</span><span>{l.message}{l.count > 1 && ` ×${l.count}`}</span></li>)}</ul>
-        </details>
-      )}
     </section>
   )
 }

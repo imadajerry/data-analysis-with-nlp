@@ -20,9 +20,9 @@ h1 { font: 700 clamp(32px, 6vw, 46px)/1.05 var(--display); letter-spacing: -.03e
 .banner { margin: 0 0 18px; padding: 10px 14px; border-radius: var(--radius); background: #fff1e8; color: var(--warn); font-size: 15px; font-weight: 500; }
 .calm { margin-top: 28px; padding: 22px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--mute); }
 
-/* Alerts: a plain list with hairlines, not boxes. */
-.list { margin-top: 22px; border-top: 1px solid var(--line); }
-.row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 20px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+/* Alerts: one tinted card per item. */
+.list { margin-top: 22px; display: grid; gap: 12px; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 20px; padding: 18px 20px; border-radius: 16px; background: #fff3ea; border: 1.5px solid #efc7ab; }
 .row-text { flex: 1 1 260px; }
 .row-kind { font-size: 14px; font-weight: 700; color: var(--warn); font-variant-numeric: tabular-nums; }
 .row-title { margin-top: 2px; font: 700 22px/1.25 var(--display); letter-spacing: -.01em; }
@@ -75,17 +75,40 @@ input[type='url'], input[type='password'], input[type='number'], .textarea { wid
 input:focus, .textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(15, 107, 92, .14); }
 .textarea { margin-top: 6px; resize: vertical; line-height: 1.6; }
 
-/* The camera picture is mounted on every page so monitoring never stops; it is shown on Setup only. */
-.page-stage { margin-top: 22px; }
-.route-now .page-stage, .route-reviews .page-stage { position: absolute; left: -9999px; top: 0; width: 640px; pointer-events: none; }
+/* The rail holds the floor map and the camera picture. It stays mounted on every page so monitoring never stops. */
+.page-rail { margin-top: 28px; display: grid; gap: 18px; align-content: start; }
+.route-reviews .page-rail { position: absolute; left: -9999px; top: 0; width: 640px; pointer-events: none; }
+.route-now .page-stage { display: block; }
+.route-now .page-stage:has(.stage-empty) { display: none; }
 .stage { position: relative; line-height: 0; border-radius: var(--radius); overflow: hidden; background: #000; }
 .stage video, .stage img { width: 100%; display: block; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 .stage-demo { aspect-ratio: 16/9; width: 100%; background: #1a2622; }
 .stage-empty { padding: 40px 16px; border: 1.5px dashed var(--line); border-radius: var(--radius); color: var(--mute); text-align: center; font-size: 15px; }
-.route-setup .page { display: flex; flex-direction: column; }
-.route-setup .page-stage { order: 1; }
-.route-setup .page-main { order: 0; }
+
+@media (min-width: 900px) {
+  .route-now .page, .route-setup .page { max-width: 1040px; display: grid; gap: 0 56px; align-items: start; }
+  .route-now .page { grid-template-columns: minmax(0, 1fr) 300px; }
+  .route-setup .page { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .route-now .page-rail, .route-setup .page-rail { margin-top: 6px; position: sticky; top: 84px; }
+}
+
+/* Floor map */
+.rail-title { margin-bottom: 10px; font: 700 14px var(--body); color: var(--mute); }
+.map { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.chip-table { padding: 10px 8px; border-radius: 12px; background: var(--paper); border: 1.5px solid var(--line); text-align: center; display: grid; gap: 1px; }
+.chip-table strong { font: 700 18px var(--display); }
+.chip-table span { font-size: 12px; color: var(--mute); }
+.chip-table.st-free { background: #d9efe6; border-color: #86c7ad; }
+.chip-table.st-dirty { background: #f7e7cc; border-color: #dcb274; }
+.chip-table.hot { background: var(--warn); border-color: var(--warn); }
+.chip-table.hot strong, .chip-table.hot span { color: #fff; }
+
+.watching { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 14px; color: var(--mute); }
+.pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--good); animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.counts { margin: 0 0 0 auto; }
+.brief-body { margin-top: 24px; }
 
 /* Weekly brief */
 .facts { margin-top: 14px; display: grid; gap: 6px; font-size: 19px; }
@@ -127,4 +150,8 @@ input:focus, .textarea:focus { outline: none; border-color: var(--brand); box-sh
   .more-menu { right: auto; left: 0; }
   .roles { margin-left: 0; width: 100%; }
   .roles button { flex: 1; }
+}
+
+@media (min-width: 900px) {
+  .route-now .top-in, .route-setup .top-in { max-width: 1040px; }
 }

@@ -98,6 +98,7 @@ export default function Now({ m, role, tryDemo }) {
     <section>
       {m.error && <p className="banner" role="alert">Camera offline. {m.error}</p>}
       {!m.error && !fresh && <p className="banner" role="status">No new data for a while. What you see may be out of date.</p>}
+      <p className="watching"><span className="pulse" aria-hidden="true" /> Watching the floor <button className="link" onClick={m.stop}>Stop</button></p>
       <h1>{urgent.length ? `${COUNT[Math.min(urgent.length, 3)]}.` : 'All quiet.'}</h1>
       <p className="lede">
         {role === 'host' ? `${count('free')} of ${m.tables.length} tables free` : role === 'busser' ? `${count('dirty')} of ${m.tables.length} tables need cleaning` : `${m.tables.length} tables · ${count('free')} free · ${count('occupied')} taken · ${count('dirty')} need cleaning`}
@@ -122,6 +123,13 @@ export default function Now({ m, role, tryDemo }) {
           ))}
         </ul>
       </details>
+
+      {m.log.length > 0 && (
+        <details className="fold">
+          <summary>Alert history ({m.log.length})</summary>
+          <ul className="tables">{m.log.map((l) => <li key={`${l.id}:${l.type}`}><span className="time">{l.at}</span><span>{l.message}{l.count > 1 && ` ×${l.count}`}</span></li>)}</ul>
+        </details>
+      )}
 
       {m.corrections.length > 0 && <p className="fine">{m.corrections.length} correction{m.corrections.length > 1 ? 's' : ''} logged. <button className="link" onClick={m.downloadCorrections}>Download</button></p>}
       <p className="fine">Tracks tables, not people.</p>

@@ -48,6 +48,8 @@ export default function Reviews() {
     try { return analyze(docs) } catch { return null }
   }, [deferred])
   const h = result ? headline(result) : null
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0
+  const sentences = text.split(/[.!?]+/).filter((x) => x.trim()).length
 
   return (
     <section>
@@ -63,14 +65,14 @@ export default function Reviews() {
       <div className="controls">
         <button className="btn" onClick={() => setText(SAMPLE)} disabled={text === SAMPLE}>Use sample</button>
         <button className="btn" onClick={() => setText('')} disabled={!text}>Clear</button>
+        <span className="fine counts">{words} {words === 1 ? 'word' : 'words'} · {sentences} {sentences === 1 ? 'sentence' : 'sentences'}{sentences ? ` · ${(words / sentences).toFixed(1)} words each` : ''}</span>
         {stale && <span className="fine" role="status">Updating…</span>}
       </div>
 
       {result && (
-        <details className="fold" aria-live="polite">
-          <summary>Show the details</summary>
+        <div className="brief-body" aria-live="polite">
           <Boundary resetKey={deferred}><InsightsPanel text={deferred} stale={stale} /></Boundary>
-        </details>
+        </div>
       )}
     </section>
   )
