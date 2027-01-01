@@ -100,12 +100,12 @@ export default function Now({ m, role, tryDemo }) {
       {!m.error && !fresh && <p className="banner" role="status">No new data for a while. What you see may be out of date.</p>}
       <h1>{urgent.length ? `${COUNT[Math.min(urgent.length, 3)]}.` : 'All quiet.'}</h1>
       <p className="lede">
-        {m.tables.length} tables · {count('free')} free · {count('occupied')} taken · {count('dirty')} need cleaning
+        {role === 'host' ? `${count('free')} of ${m.tables.length} tables free` : role === 'busser' ? `${count('dirty')} of ${m.tables.length} tables need cleaning` : `${m.tables.length} tables · ${count('free')} free · ${count('occupied')} taken · ${count('dirty')} need cleaning`}
       </p>
 
       {urgent.length > 0 && <ul className="list" aria-label="Needs you now, most urgent first">{urgent.map((i) => <Row key={i.alerts.map((a) => a.key).join()} item={i} m={m} onMenu={onMenu} />)}</ul>}
       {hidden > 0 && role === 'manager' && <p className="fine">{hidden} more will show once these are handled.</p>}
-      {urgent.length === 0 && <p className="calm">Nothing needs anyone right now. Sound stays off until something does.</p>}
+      {urgent.length === 0 && <p className="calm">Nothing needs you right now. Sound stays off until something does.</p>}
 
       {later.length > 0 && (
         <details className="fold">
