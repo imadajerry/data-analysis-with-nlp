@@ -1,0 +1,75 @@
+import { Component, useDeferredValue, useMemo, useState } from 'react'
+import InsightsPanel from '../features/InsightsPanel.jsx'
+import { analyze, parseDocuments } from '../nlp/index.js'
+
+const SAMPLE = `The new checkout is fast and the design feels lovely. Great work!
+
+Support was slow to reply and the bug on login is really frustrating.
+
+Delivery arrived early and the packaging was excellent. Very happy.
+
+The app crashes when I open my orders. Awful experience.`
+
+class Boundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidUpdate(prev) { if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false }) }
+  render() {
+    return this.state.failed
+      ? <p className="err" role="alert">Something went wrong while reading this text. Edit it and try again.</p>
+      : this.props.children
+  }
+}
+
+// The one or two things worth knowing, computed from the same analysis as the details below.
+function headline(result) {
+  const { counts } = result.sentiment
+  const n = result.count
+  const lead = counts.negative > counts.positive ? 'Mostly negative' : counts.positive > counts.negative ? 'Mostly positive' : 'Mixed'
+  const worst = [...result.topics.topics].filter((t) => t.avgSentiment < -0.05).sort((a, b) => a.avgSentiment - b.avgSentiment)[0]
+  return {
+    title: `${lead}.`,
+    facts: [
+      `${counts.positive} of ${n} passages are positive, ${counts.negative} negative.`,
+      worst ? `Most negative topic: ${worst.terms.slice(0, 3).join(', ') || 'miscellaneous'}.` : 'No topic stands out as negative.',
+    ],
+  }
+}
+
+export default function Reviews() {
+  const [text, setText] = useState('')
+  const deferred = useDeferredValue(text)
+  const stale = deferred !== text
+  const result = useMemo(() => {
+    const docs = parseDocuments(deferred)
+    if (!docs.length) return null
+    try { return analyze(docs) } catch { return null }
+  }, [deferred])
+  const h = result ? headline(result) : null
+
+  return (
+    <section>
+      <h1>{h ? h.title : 'Weekly brief'}</h1>
+      {h ? (
+        <ul className="facts">{h.facts.map((f) => <li key={f}>{f}</li>)}</ul>
+      ) : (
+        <p className="lede">Paste customer reviews or feedback, one per paragraph. The main point appears here; the detail stays out of the way.</p>
+      )}
+
+      <label className="field" htmlFor="reviews-in">Reviews</label>
+      <textarea id="reviews-in" className="textarea" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste reviews here…" />
+      <div className="controls">
+        <button className="btn" onClick={() => setText(SAMPLE)} disabled={text === SAMPLE}>Use sample</button>
+        <button className="btn" onClick={() => setText('')} disabled={!text}>Clear</button>
+        {stale && <span className="fine" role="status">Updating…</span>}
+      </div>
+
+      {result && (
+        <details className="fold" aria-live="polite">
+          <summary>Show the details</summary>
+          <Boundary resetKey={deferred}><InsightsPanel text={deferred} stale={stale} /></Boundary>
+        </details>
+      )}
+    </section>
+  )
+}
