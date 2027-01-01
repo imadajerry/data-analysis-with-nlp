@@ -2,13 +2,15 @@ import { Component, useDeferredValue, useMemo, useState } from 'react'
 import InsightsPanel from '../features/InsightsPanel.jsx'
 import { analyze, parseDocuments } from '../nlp/index.js'
 
-const SAMPLE = `The new checkout is fast and the design feels lovely. Great work!
+const SAMPLE = `The lamb was excellent and our server was friendly. Lovely evening.
 
-Support was slow to reply and the bug on login is really frustrating.
+We waited forty minutes for a table and nobody told us why. Awful and very frustrating.
 
-Delivery arrived early and the packaging was excellent. Very happy.
+Great food, but the music was too loud and we could not talk.
 
-The app crashes when I open my orders. Awful experience.`
+Slow service on Saturday night, and our plates arrived cold. Terrible, really disappointing.
+
+Fast seating, warm welcome and the best pasta I have had in years. Will return.`
 
 class Boundary extends Component {
   state = { failed: false }
