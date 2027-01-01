@@ -10,6 +10,14 @@ add(1, 'fine ok okay decent fair adequate like liked satisfied works worked impr
 add(-1, 'meh mediocre slow confusing dated average bland boring clunky issue issues')
 add(-2, 'bad poor disappointing disappointed unhappy annoying broken buggy useless waste worse difficult hard expensive rude noisy dirty unreliable problem problems complaint')
 add(-3, 'terrible awful horrible worst hate hated disgusting pathetic unacceptable garbage scam fraud nightmare')
+// Restaurant / service vocabulary
+add(3, 'heavenly incredible superb spotless divine perfectly')
+add(2, 'delicious tasty fresh cosy cozy lovely attentive charming generous friendly polite efficient romantic welcoming reasonable fair fantastic special peaceful relaxing lively juicy flavourful flavorful warm prompt promptly quick quickly fast worth')
+add(-1, 'tired overwhelmed watery weak chipped crowded cramped crazy overpriced steep pricey dry greasy stale impatient careless sloppy overcooked undercooked soggy letdown musty sticky')
+add(-2, 'ignored forgot forgotten dismissive unhelpful rude filthy dirty disgusting inattentive overpriced mistake')
+add(-3, 'disgusting filthy')
+add(2, 'tender juicy wonderful calm comfortable tidy happy')
+add(-2, 'rubbish burnt bitter tough smelly grubby stuffy limp shrugged unacceptable blaring')
 const NEGATORS = new Set(["not", "no", "never", "n't", "cannot", "without", "hardly", "neither", "nor", "dont", "don't", "doesn't", "didn't", "isn't", "wasn't", "won't", "can't", "couldn't", "wouldn't", "aren't"])
 const BOOST = { very: 0.3, really: 0.3, extremely: 0.5, incredibly: 0.5, absolutely: 0.5, so: 0.25, quite: 0.15, totally: 0.4, highly: 0.3, slightly: -0.25, somewhat: -0.2, barely: -0.4, bit: -0.2 }
 

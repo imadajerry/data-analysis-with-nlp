@@ -33,3 +33,20 @@ test('analyze end to end', () => {
   const r = analyze(docs)
   assert.equal(r.count, 8); assert.equal(r.sentiment.counts.negative, 3); assert.ok(r.keywords.length)
 })
+
+import { reviewAspects, aspectSummary } from './aspects.js'
+import { evaluate } from './eval/run.js'
+import { FINAL } from './eval/final.js'
+
+test('aspects are judged separately within one review', () => {
+  const r = Object.fromEntries(reviewAspects('Great food, but the music was too loud.').map((m) => [m.id, m.polarity]))
+  assert.equal(r.food, 1); assert.equal(r.noise, -1)
+})
+test('aspect summary names the subject and quotes the review', () => {
+  const s = aspectSummary(['We waited forty minutes for a table.', 'Lovely pasta.', 'Waited ages for the bill.'])
+  assert.equal(s[0].label, 'Waiting time'); assert.equal(s[0].negative, 2); assert.match(s[0].negativeQuote, /waited/i)
+})
+test('aspect accuracy on the unseen final set stays above a floor', () => {
+  const r = evaluate(FINAL)
+  assert.ok(r.precision >= 0.8 && r.recall >= 0.5, JSON.stringify(r))
+})

@@ -28,12 +28,14 @@ function headline(result) {
   const { counts } = result.sentiment
   const n = result.count
   const lead = counts.negative > counts.positive ? 'Mostly negative' : counts.positive > counts.negative ? 'Mostly positive' : 'Mixed'
-  const worst = [...result.topics.topics].filter((t) => t.avgSentiment < -0.05).sort((a, b) => a.avgSentiment - b.avgSentiment)[0]
+  const worst = result.aspects.find((a) => a.negative > 0 && a.negative >= a.positive)
+  const best = [...result.aspects].sort((a, b) => b.positive - a.positive).find((a) => a.positive > 0)
   return {
     title: `${lead}.`,
     facts: [
       `${counts.positive} of ${n} passages are positive, ${counts.negative} negative.`,
-      worst ? `Most negative topic: ${worst.terms.slice(0, 3).join(', ') || 'miscellaneous'}.` : 'No topic stands out as negative.',
+      worst ? `Fix first: ${worst.label.toLowerCase()}, with ${worst.negative} of ${n} reviews complaining.${worst.negativeQuote ? ` “${worst.negativeQuote}”` : ''}` : 'No subject stands out as a problem.',
+      ...(best ? [`Doing well: ${best.label.toLowerCase()}, praised in ${best.positive} of ${n} reviews.`] : []),
     ],
   }
 }
