@@ -34,6 +34,7 @@ export default function TableMonitor() {
   const [mode, setMode] = useState('file') // file | live
   const [relayUrl, setRelayUrl] = useState(() => localStorage.getItem('tm-relay') ?? 'http://localhost:8787/stream.mjpg')
   const [liveSrc, setLiveSrc] = useState(null)
+  const [token, setToken] = useState('') // kept in memory only
   const [zones, setZones] = useState([])
   const [kind, setKind] = useState('table')
   const [statuses, setStatuses] = useState([])
@@ -187,9 +188,10 @@ export default function TableMonitor() {
       {mode === 'live' && (
         <div className="tm-live">
           <input type="url" value={relayUrl} onChange={(e) => setRelayUrl(e.target.value.trim())} aria-label="Camera relay address" />
+          <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value.trim())} placeholder="Relay token" aria-label="Relay token" />
           {liveSrc
             ? <button className="tm-btn" onClick={() => { setPhase('idle'); setLiveSrc(null) }}>Disconnect</button>
-            : <button className="tm-btn primary" onClick={() => setLiveSrc(relayUrl)}>Connect</button>}
+            : <button className="tm-btn primary" onClick={() => setLiveSrc(`${relayUrl}${relayUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`)}>Connect</button>}
           <p>Run the relay on the computer that can reach the camera (see <code>relay/README.md</code>). The camera password stays there.</p>
         </div>
       )}
@@ -201,7 +203,7 @@ export default function TableMonitor() {
       ) : (
         <div className="tm-stage">
           {mode === 'live'
-            ? <img ref={videoRef} src={liveSrc} crossOrigin="anonymous" alt="Live camera view" onLoad={draw} onError={() => { setError('Could not reach the relay. Is it running?'); setLiveSrc(null); setPhase('idle') }} />
+            ? <img ref={videoRef} src={liveSrc} crossOrigin="anonymous" alt="Live camera view" onLoad={draw} onError={() => { setError('Could not reach the relay. Check that it is running and the token matches.'); setLiveSrc(null); setPhase('idle') }} />
             : <video ref={videoRef} src={src} controls muted loop playsInline onLoadedMetadata={draw} />}
           <canvas ref={canvasRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} style={{ pointerEvents: phase === 'running' ? 'none' : 'auto' }} />
         </div>
