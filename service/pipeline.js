@@ -20,6 +20,7 @@ export class Pipeline extends EventEmitter {
     this.timer = null
     this.stopped = false
     this.lastErr = ''
+    this.spawnedAt = 0
   }
 
   start() {
@@ -52,6 +53,8 @@ export class Pipeline extends EventEmitter {
       '-map', '[jpg]', '-q:v', '5', '-f', 'image2pipe', '-c:v', 'mjpeg', 'pipe:3']
     const ff = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe', 'pipe'] })
     this.ff = ff
+    this.spawnedAt = Date.now()
+    console.log(`[camera] connecting (attempt after ${this.failures} failure${this.failures === 1 ? '' : 's'})`)
 
     let frame = Buffer.allocUnsafe(this.frameSize), filled = 0, busy = false
     ff.stdout.on('data', (chunk) => {
@@ -85,7 +88,8 @@ export class Pipeline extends EventEmitter {
       if (msg && msg !== this.lastErr) { this.lastErr = msg; console.error('[ffmpeg]', msg) } // repeats are not printed
     })
     ff.on('error', (e) => { console.error('[ffmpeg] could not start:', e.code ?? e.message) })
-    ff.on('close', () => {
+    ff.on('close', (code, signal) => {
+      console.log(`[camera] ffmpeg ended (${signal ?? `code ${code}`})`)
       if (this.ff === ff) this.ff = null
       if (this.stopped) return
       this.#setState('stale', 'camera process ended')
@@ -112,6 +116,8 @@ export class Pipeline extends EventEmitter {
   #check() {
     const quiet = Date.now() - this.lastFrameAt
     if (quiet > this.stallMs) this.#setState('stale', 'no frames')
-    if (quiet > this.killMs && this.ff) { this.lastFrameAt = Date.now() - this.stallMs - 1; this.ff.kill('SIGKILL') } // hung camera: restart
+    // A camera that connects but sends nothing is restarted. Time is counted from the last frame or from
+    // when this ffmpeg started, whichever is later, so a fresh restart is never killed for the old silence.
+    if (this.ff && Date.now() - Math.max(this.lastFrameAt, this.spawnedAt) > this.killMs) this.ff.kill('SIGKILL')
   }
 }
