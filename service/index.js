@@ -22,6 +22,7 @@ const ORIGIN = env.ALLOWED_ORIGIN ?? 'http://localhost:5173'
 const SOURCE = env.CAMERA_URL
 const MAX_MJPEG = Number(env.MAX_VIEWERS ?? 4)
 const MAX_SCREENS = Number(env.MAX_SCREENS ?? 20)
+const EVENT_DAYS = Number(env.EVENT_DAYS ?? 14) // table events older than this are deleted
 const GENERATED = !env.RELAY_TOKEN && !env.SERVICE_TOKEN
 const TOKEN = env.SERVICE_TOKEN ?? env.RELAY_TOKEN ?? randomBytes(18).toString('base64url')
 const DATA_DIR = resolve(env.DATA_DIR ?? 'data') // git-ignored; holds layout and table state only
@@ -32,6 +33,7 @@ const isNet = /^(rtsp|rtsps|http|https):\/\//i.test(SOURCE)
 if (!isNet && env.ALLOW_FILE !== '1') { console.error('CAMERA_URL must be an rtsp/http(s) address.'); process.exit(1) }
 const LOCAL = ['127.0.0.1', 'localhost', '::1'].includes(HOST)
 if (!LOCAL && GENERATED) { console.error('HOST is not local: set a SERVICE_TOKEN of your own.'); process.exit(1) }
+if (!GENERATED && TOKEN.length < 16) { console.error('SERVICE_TOKEN must be at least 16 characters.'); process.exit(1) }
 if (WEBHOOK && !WEBHOOK.startsWith('https://')) { console.error('WEBHOOK_URL must be https.'); process.exit(1) }
 
 const redact = (s) => s.split(SOURCE).join('<camera>').replace(/\/\/[^/\s:@]+:[^@\s]*@/g, '//<hidden>@')
@@ -47,7 +49,7 @@ const monitor = new Monitor({
 })
 setInterval(() => { // one post per 2 s; the text is all that is ever sent
   const m = webhookQueue.shift()
-  if (m) fetch(WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m), signal: AbortSignal.timeout(5000) }).catch(() => {})
+  if (m) fetch(WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m), signal: AbortSignal.timeout(5000), redirect: 'error' }).catch(() => {})
 }, 2000).unref()
 
 const W = 640, H = 360
@@ -68,7 +70,7 @@ pipeline.on('feed', (state, why) => {
   broadcast()
 })
 
-const persist = () => { try { store.write('state.json', monitor.toSaved(nowSec())) } catch (e) { console.error('[store]', e.message) } }
+const persist = () => { try { monitor.pruneEvents(nowSec(), EVENT_DAYS); store.write('state.json', monitor.toSaved(nowSec())) } catch (e) { console.error('[store]', e.message) } }
 const saveConfig = () => store.write('config.json', { zones: monitor.zones, limits: monitor.limits })
 setInterval(persist, 5000).unref()
 
@@ -100,6 +102,12 @@ pipeline.on('jpeg', (jpg) => {
 })
 
 // ---------- http ----------
+// After 10 wrong tokens in a minute from one address, that address is refused for the rest of the minute.
+const failures = new Map()
+function throttled(ip) { const f = failures.get(ip); return f && f.n >= 10 && Date.now() - f.t < 60000 }
+function failed(ip) { const f = failures.get(ip); if (!f || Date.now() - f.t > 60000) failures.set(ip, { n: 1, t: Date.now() }); else f.n++ }
+setInterval(() => { for (const [ip, f] of failures) if (Date.now() - f.t > 60000) failures.delete(ip) }, 60000).unref()
+
 const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y) }
 const queryTokenOk = (url) => same(new URL(url, 'http://x').searchParams.get('token') ?? '', TOKEN)
 const headerTokenOk = (req) => same((req.headers.authorization ?? '').replace(/^Bearer /, ''), TOKEN)
@@ -120,7 +128,7 @@ function readJson(req) {
   })
 }
 
-const server = http.createServer(async (req, res) => {
+async function handle(req, res) {
   const cors = { 'Access-Control-Allow-Origin': ORIGIN, Vary: 'Origin', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' }
   const host = req.headers.host ?? ''
   const hostOk = [`${HOST}:${PORT}`, `localhost:${PORT}`, `127.0.0.1:${PORT}`].includes(host) // blocks DNS rebinding
@@ -132,7 +140,8 @@ const server = http.createServer(async (req, res) => {
   if (path === '/health') return send(200, { ok: true })
 
   if (req.method === 'GET') {
-    if (!queryTokenOk(req.url)) return send(401)
+    if (throttled(req.socket.remoteAddress)) return send(429)
+    if (!queryTokenOk(req.url)) { failed(req.socket.remoteAddress); return send(401) }
     if (path === '/api/events') {
       if (screens.size >= MAX_SCREENS) return send(503)
       res.writeHead(200, { ...cors, 'Cache-Control': 'no-store', 'Content-Type': 'text/event-stream', Connection: 'keep-alive' })
@@ -155,9 +164,11 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST') {
     // Header auth (not the URL): a cross-site page can't send it without a preflight we refuse.
-    if (!headerTokenOk(req)) return send(401)
+    if (throttled(req.socket.remoteAddress)) return send(429)
+    if (!headerTokenOk(req)) { failed(req.socket.remoteAddress); return send(401) }
     let body
     try { body = await readJson(req) } catch { return send(400, { error: 'bad body' }) }
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) return send(400, { error: 'body must be an object' })
     const t = nowSec()
     const tableId = path.match(/^\/api\/tables\/(\d+)\/cleaned$/)?.[1]
     if (tableId) { send(monitor.markCleaned(Number(tableId), t) ? 200 : 404, {}); return broadcast() }
@@ -178,7 +189,19 @@ const server = http.createServer(async (req, res) => {
     return send(404)
   }
   send(405)
+}
+
+const server = http.createServer((req, res) => {
+  handle(req, res).catch((e) => {
+    console.error('[http]', String(e?.message ?? e).slice(0, 200))
+    if (!res.headersSent) res.writeHead(500)
+    res.end()
+  })
 })
+// Idle or slow connections can't pile up before authentication.
+server.headersTimeout = 10000
+server.requestTimeout = 15000
+server.maxConnections = 100
 
 server.listen(PORT, HOST, () => {
   console.log(`Table monitor service on http://${HOST}:${PORT} (camera address hidden, detector: ${detector.name})`)

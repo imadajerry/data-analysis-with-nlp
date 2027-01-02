@@ -97,6 +97,13 @@ export class Monitor {
     this.#event(now, 'feed', 'Camera feed is back')
   }
 
+  /** Table events record when tables had guests, so they are not kept forever. */
+  pruneEvents(now, days) {
+    const cutoff = now - days * 86400
+    this.events = this.events.filter((e) => e.t >= cutoff)
+    this.corrections = this.corrections.filter((c) => c.t >= cutoff)
+  }
+
   feedLost(now, why) { this.#event(now, 'feed', `Camera feed lost: ${why}`) }
 
   markCleaned(id, now) {

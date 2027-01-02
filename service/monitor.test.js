@@ -72,3 +72,11 @@ test('changing the layout keeps the state of zones that remain', () => {
   const st = m.snapshot(6, { state: 'live' }).statuses
   assert.equal(st[0].status, 'occupied'); assert.equal(st[1].status, 'free')
 })
+
+test('old events are deleted after the retention period', () => {
+  const m = mk()
+  seatThenLeave(m)
+  m.update([], 100)
+  m.pruneEvents(100 + 15 * 86400, 14)
+  assert.equal(m.events.length, 0)
+})
