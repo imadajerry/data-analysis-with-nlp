@@ -39,3 +39,5 @@
 @media (min-width: 900px) {
   .hero { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); padding-top: var(--sp-7); }
 }
+.calm.off { background: var(--alert-soft); color: var(--alert); }
+.calm.off .calm-icon { color: var(--alert); }

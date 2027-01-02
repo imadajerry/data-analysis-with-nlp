@@ -104,6 +104,7 @@ export default function Now({ m, role, tryDemo, onLink, selected, hoverId }) {
       ? `${count('dirty')} of ${m.tables.length} tables need cleaning`
       : `${m.tables.length} tables · ${count('free')} free · ${count('occupied')} taken · ${count('dirty')} need cleaning`
   const connecting = m.isLive && m.connection === 'connecting'
+  const blind = m.isLive && !connecting && (m.stale || m.connection === 'lost' || m.feed.state !== 'live')
   const mode = m.isLive ? (m.stale ? ['off', 'Offline'] : connecting ? ['busy', 'Connecting'] : ['live', 'Live']) : [m.mode === 'demo' ? 'live' : 'live', m.mode === 'demo' ? 'Demo floor' : 'Recorded video']
 
   return (
@@ -114,19 +115,24 @@ export default function Now({ m, role, tryDemo, onLink, selected, hoverId }) {
       </div>
 
       {m.error && <p className="banner" role="alert"><IconAlert />{m.error}</p>}
-      {m.isLive && m.connection === 'lost' && <p className="banner" role="status"><IconAlert />Not connected to the monitor service. What you see may be out of date.</p>}
+      {m.isLive && m.connection === 'lost' && !m.error && <p className="banner" role="status"><IconAlert />Not connected to the monitor service. What you see may be out of date.</p>}
       {m.isLive && m.connection === 'open' && m.feed.state !== 'live' && (
         <p className="banner" role="status"><IconAlert />Camera feed is down{m.lastUpdate ? `. Last picture ${new Date(m.lastUpdate * 1000).toLocaleTimeString()}` : ''}. Timers keep counting, but no new alerts until it returns.</p>
       )}
       {m.isLive && m.connection === 'open' && m.feed.state === 'live' && m.stale && <p className="banner" role="status"><IconAlert />No update for a while. What you see may be out of date.</p>}
 
-      <h1 className="title">{urgent.length ? `${HEAD[Math.min(urgent.length, 3)]}.` : 'All quiet.'}</h1>
-      <p className="lede">{connecting ? 'Connecting to the monitor service…' : summary}</p>
+      <h1 className="title">{urgent.length ? `${HEAD[Math.min(urgent.length, 3)]}.` : connecting ? 'Connecting…' : blind ? 'Can’t see the floor.' : 'All quiet.'}</h1>
+      <p className="lede">{connecting ? 'Connecting to the monitor service…' : blind ? (m.tables.length ? `Last known: ${summary}` : 'Pass has no picture of the floor yet.') : summary}</p>
 
       {urgent.length > 0 ? (
         <ul className="alerts" aria-label="Needs you now, most urgent first">
           {urgent.map((i) => <Alert key={i.alerts.map((a) => a.key).join()} item={i} m={m} linked={linked(i)} onLink={onLink} onMenu={onMenu} />)}
         </ul>
+      ) : blind || connecting ? (
+        <div className="calm off">
+          <span className="calm-icon" aria-hidden="true"><IconAlert /></span>
+          <p><strong>{connecting ? 'Getting the latest from the camera.' : 'No fresh picture of the floor.'}</strong><br />{connecting ? 'This takes a few seconds.' : 'Look around yourself until Pass is back. Nothing below is up to date.'}</p>
+        </div>
       ) : (
         <div className="calm">
           <span className="calm-icon" aria-hidden="true"><IconCheck /></span>

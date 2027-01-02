@@ -3,7 +3,8 @@ import { formatDuration } from '../vision/occupancy.js'
 import './FloorMap.css'
 
 const shortName = (n) => n.replace(/^Table\s+/i, 'T')
-const LEGEND = [['free', 'Free'], ['occupied', 'Taken'], ['dirty', 'Needs cleaning'], ['hot', 'Needs you']]
+const SHORT = { free: 'Free', occupied: 'Taken', dirty: 'Dirty', waiting: 'Busy', quiet: 'Quiet' }
+const LEGEND = [['free', 'Free'], ['occupied', 'Taken'], ['dirty', 'Empty, not cleaned yet'], ['hot', 'Overdue: needs you']]
 
 // One floor map that mirrors where the tables stand, using the boxes drawn on the camera picture.
 export default function FloorMap({ m, highlight, selected, onSelect, onHover }) {
@@ -43,6 +44,7 @@ export default function FloorMap({ m, highlight, selected, onSelect, onHover }) 
             >
               <b>{z.kind === 'waiting' ? z.name : shortName(z.name)}</b>
               <span className="w">{word}</span>
+              <span className="ws" aria-hidden="true">{SHORT[key] ?? word}</span>
               {time && <time>{time}</time>}
             </button>
           )
@@ -63,7 +65,7 @@ export default function FloorMap({ m, highlight, selected, onSelect, onHover }) 
             {sel?.status === 'dirty' && <button className="btn sm primary" onClick={() => m.markCleaned(selZone.id)}>Mark cleaned</button>}
           </>
         ) : (
-          <p className="fine">{m.zones.length ? 'Select a table to see its details.' : 'No tables outlined yet. Add them in Setup.'}</p>
+          <p className="fine">{m.zones.length ? 'Select a table to see its details.' : (m.isLive && m.stale ? 'Tables show here once Pass connects.' : 'No tables outlined yet. Add them in Setup.')}</p>
         )}
       </div>
     </section>
