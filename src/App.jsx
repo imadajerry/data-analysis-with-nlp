@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './App.css'
+import './styles/components.css'
 import TopBar from './components/TopBar.jsx'
 import Stage from './components/Stage.jsx'
 import FloorMap from './components/FloorMap.jsx'
+import Disclosure from './components/Disclosure.jsx'
 import Now from './pages/Now.jsx'
 import Reviews from './pages/Reviews.jsx'
 import Setup from './pages/Setup.jsx'
@@ -19,6 +21,11 @@ export default function App() {
   const [route, setRoute] = useState(routeFromHash)
   const [role, setRole] = useState(() => localStorage.getItem('role') || 'manager')
   const [autostart, setAutostart] = useState(false)
+  // The floor map and the alert list point at each other: hover or focus one and the other lights up.
+  const [linked, setLinked] = useState(null) // ids from an alert
+  const [hoverId, setHoverId] = useState(null) // id from the map
+  const [selected, setSelected] = useState(null)
+  const [camOpen, setCamOpen] = useState(false)
 
   useEffect(() => {
     const on = () => { setRoute(routeFromHash()); window.scrollTo(0, 0) }
@@ -31,22 +38,27 @@ export default function App() {
     if (autostart && m.mode === 'demo' && m.zones.length) { m.start(); setAutostart(false) }
   }, [autostart, m])
 
+  const watching = m.phase === 'running' || (m.isLive && !!m.liveSrc)
+  const linkedSet = useMemo(() => (linked ? new Set(linked) : null), [linked])
   const tryDemo = () => { m.switchMode('demo'); setAutostart(true) }
+  const onNow = route === 'now'
 
   return (
-    <div className={`app route-${route}`}>
+    <div className={`app route-${route} ${watching ? 'is-watching' : 'is-idle'}`}>
       <a className="skip" href="#main">Skip to content</a>
       <TopBar route={route} role={role} setRole={setRole} />
       <main id="main" className="page">
         <div className="page-main">
-          {route === 'now' && <Now m={m} role={role} tryDemo={tryDemo} />}
+          {route === 'now' && <Now m={m} role={role} tryDemo={tryDemo} onLink={setLinked} selected={selected} hoverId={hoverId} />}
           {route === 'reviews' && <Reviews />}
           {route === 'setup' && <Setup m={m} />}
         </div>
-        {/* The rail is mounted on every page so monitoring keeps running; it is hidden on the brief. */}
+        {/* The rail stays mounted on every page so monitoring never stops. */}
         <aside className="page-rail" aria-label="The floor">
-          {route === 'now' && (m.phase === 'running' || (m.isLive && m.liveSrc)) && <FloorMap m={m} />}
-          <div className="page-stage"><Stage m={m} /></div>
+          {onNow && watching && <FloorMap m={m} highlight={linkedSet} selected={selected} onSelect={setSelected} onHover={setHoverId} />}
+          <Disclosure title="Camera view" sub="what the camera sees" bare={!onNow} open={onNow ? camOpen : true} onToggle={setCamOpen}>
+            <Stage m={m} />
+          </Disclosure>
         </aside>
       </main>
     </div>
